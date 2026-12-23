@@ -99,6 +99,8 @@ export interface ApexClass extends ApexDeclaration {
     properties: ApexProperty[];
     fields: ApexField[];
     constructors: ApexConstructor[];
+    /** Static and instance initializer blocks in the order in which they are declared. */
+    initializers: ApexInitializer[];
     /** Modifiers of the class itself, excluding the access and sharing modifiers. */
     modifiers: ApexClassModifier[];
     implements: ApexTypeRef[];
@@ -121,6 +123,13 @@ export interface ApexBody extends ApexBlock {
     calls: ApexMethodCall[];
     queries: ApexQuery[];
     dmlOperations: ApexDmlOperation[];
+}
+
+/**
+ * Initializer block of a class, for example `static { ... }`.
+ */
+export interface ApexInitializer extends ApexBody {
+    isStatic: boolean;
 }
 
 export interface ApexConstructor extends ApexBody, ApexDeclaration {
@@ -228,6 +237,8 @@ export interface ApexProperty extends ApexDeclaration {
 export interface ApexField extends ApexDeclaration {
     name: string | string[];
     type: ApexTypeRef;
+    /** What is used in the initial value; covers all initial values when multiple fields are declared at once. */
+    initializer?: ApexBody;
     isStatic?: boolean;
     isFinal?: boolean;
     isTransient?: boolean;

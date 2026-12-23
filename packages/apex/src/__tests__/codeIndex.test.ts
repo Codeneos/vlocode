@@ -242,6 +242,52 @@ describe('ApexParser', () => {
         });
     });
 
+    describe('initializers', () => {
+        it('should report usages in initial values of fields', () => {
+            const { classes: [ myClass ] } = parse([
+                'class MyClass {',
+                '  static Foo foo = Helper.load(later.get(1));',
+                '  Account a = [SELECT Id FROM Account], b = make(), c;',
+                '  Loader later;',
+                '}'
+            ].join('\n'));
+            const [ foo, accounts, later ] = myClass.fields;
+            expect(foo.initializer).toMatchObject({
+                refs: [ { name: 'Helper' } ],
+                calls: [
+                    { name: 'load', receiverType: { name: 'Helper' }, argumentCount: 1 },
+                    { name: 'get', receiverType: { name: 'Loader' }, argumentCount: 1 }
+                ],
+                sourceRange: { start: { line: 2, column: 20 }, stop: { line: 2, column: 45 } }
+            });
+            expect(accounts.initializer).toMatchObject({
+                calls: [ { name: 'make', receiverType: { name: 'MyClass' } } ],
+                queries: [ { objects: [ 'Account' ] } ]
+            });
+            expect(later.initializer).toBeUndefined();
+        });
+        it('should report static and instance initializer blocks', () => {
+            const { classes: [ myClass ] } = parse(`
+                class MyClass {
+                    static { Helper h = new Helper(); h.run(); { insert new Account(); } }
+                    { later.load(); }
+                    Loader later;
+                }
+            `);
+            expect(myClass.initializers).toMatchObject([
+                {
+                    isStatic: true,
+                    localVariables: [ { name: 'h', type: { name: 'Helper' } } ],
+                    calls: [ { name: 'run', receiverType: { name: 'Helper' } } ],
+                    dmlOperations: [ { operation: 'insert', objectType: { name: 'Account' } } ],
+                    sourceRange: { start: { line: 3, column: 21 }, stop: { line: 3, column: 91 } }
+                },
+                { isStatic: false, calls: [ { name: 'load', receiverType: { name: 'Loader' } } ] }
+            ]);
+            expect(myClass.methods).toEqual([]);
+        });
+    });
+
     describe('queries', () => {
         it('should report the queried objects', () => {
             const { queries, calls } = parseMethod(`

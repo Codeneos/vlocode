@@ -1,11 +1,12 @@
-import { ApexBlock, ApexClass, ApexSourceRange, ApexTypeRef } from "../types";
+import { ApexBlock, ApexBody, ApexClass, ApexSourceRange, ApexTypeRef } from "../types";
+import { ParserRuleContext } from "antlr4ng";
 import { DocCommentReader } from "../docCommentReader";
 import { ClassScope, VariableScope } from "../scopes";
 import { MethodDeclarationVisitor } from "./methodDeclarationVisitor";
 import { TypeRefVisitor } from "./typeRefVisitor";
 import { DeclarationVisitor } from "./declarationVisitor";
 import { FieldDeclarationVisitor } from "./fieldDeclarationVisitor";
-import { AnnotationContext, BlockContext, ClassBodyContext, ClassBodyDeclarationContext, ClassDeclarationContext, ConstructorDeclarationContext, EnumDeclarationContext, FieldDeclarationContext, InterfaceDeclarationContext, MemberDeclarationContext, MethodDeclarationContext, ModifierContext, PropertyDeclarationContext } from "../grammar";
+import { AnnotationContext, ClassBodyContext, ClassBodyDeclarationContext, ClassDeclarationContext, ConstructorDeclarationContext, EnumDeclarationContext, FieldDeclarationContext, InterfaceDeclarationContext, MemberDeclarationContext, MethodDeclarationContext, ModifierContext, PropertyDeclarationContext } from "../grammar";
 import { stringEqualsIgnoreCase } from "@vlocode/util";
 import { PropertyDeclarationVisitor } from "./propertyDeclarationVisitor";
 import { BlockVisitor } from "./blockVisitor";
@@ -25,6 +26,7 @@ export class ClassDeclarationVisitor extends DeclarationVisitor<ApexClass> {
             properties: [],
             fields: [],
             constructors: [],
+            initializers: [],
             modifiers: [],
             annotations: [],
             implements: [],
@@ -101,6 +103,13 @@ export class ClassDeclarationVisitor extends DeclarationVisitor<ApexClass> {
     }
 
     public visitClassBodyDeclaration(ctx: ClassBodyDeclarationContext) {
+        const initializerBlock = ctx.block();
+        if (initializerBlock) {
+            this.state.initializers.push({
+                isStatic: !!ctx.STATIC(),
+                ...this.parseInitializer(initializerBlock.statement(), ApexSourceRange.fromToken(ctx))
+            });
+        }
         ctx.memberDeclaration()?.accept(this);
         return this.state;
     }
@@ -149,9 +158,28 @@ export class ClassDeclarationVisitor extends DeclarationVisitor<ApexClass> {
         return this.state;
     }
 
-    public visitFieldDeclaration() {
-        // Fields are parsed before all other members
+    public visitFieldDeclaration(ctx: FieldDeclarationContext) {
+        // Fields are parsed before all other members, only the usages in the initial values depend on these other members
+        const variables = ctx.variableDeclarators()?.variableDeclarator() ?? [];
+        const values = variables.map(variable => variable.expression()).filter(value => value !== null);
+        const name = variables[0]?.id()?.getText();
+        const field = this.state.fields.find(field => stringEqualsIgnoreCase([ field.name ].flat()[0], name));
+        if (field && values.length) {
+            field.initializer = this.parseInitializer(values, ApexSourceRange.fromToken({
+                start: values[0].start,
+                stop: values[values.length - 1].stop
+            }));
+        }
         return this.state;
+    }
+
+    private parseInitializer(nodes: ParserRuleContext[], sourceRange: ApexSourceRange): ApexBody {
+        const body: ApexBody = { localVariables: [], refs: [], calls: [], queries: [], dmlOperations: [], sourceRange };
+        const visitor = new BlockVisitor(body);
+        nodes.forEach(node => node.accept(visitor));
+        visitor.updateReferences(this.state);
+        this.collectUsages(body, nodes);
+        return body;
     }
 
     public visitPropertyDeclaration(ctx: PropertyDeclarationContext) {
@@ -159,17 +187,23 @@ export class ClassDeclarationVisitor extends DeclarationVisitor<ApexClass> {
         const name = ctx.id()?.getText();
         const property = this.state.properties.find(property => stringEqualsIgnoreCase(property.name, name));
         for (const accessor of property ? ctx.propertyBlock() : []) {
-            this.collectUsages(property?.getter, accessor.getter()?.block());
-            this.collectUsages(property?.setter, accessor.setter()?.block(), [ { name: 'value', type: property!.type } ]);
+            this.collectUsages(property?.getter, [ accessor.getter()?.block() ]);
+            this.collectUsages(property?.setter, [ accessor.setter()?.block() ], [ { name: 'value', type: property!.type } ]);
         }
         return this.state;
     }
 
-    private collectUsages(body: ApexBlock | undefined, ctx: BlockContext | null | undefined, parameters: { name: string, type: ApexTypeRef }[] = []) {
-        if (body && ctx) {
+    private collectUsages(
+        body: ApexBlock | undefined,
+        nodes: (ParserRuleContext | null | undefined)[],
+        parameters: { name: string, type: ApexTypeRef }[] = []
+    ) {
+        const presentNodes = nodes.filter(node => !!node);
+        if (body && presentNodes.length) {
             const scope = new VariableScope(this.scope);
             parameters.forEach(({ name, type }) => scope.declare(name, type));
-            new BodyUsageVisitor(body, scope).visit(ctx);
+            const visitor = new BodyUsageVisitor(body, scope);
+            presentNodes.forEach(node => node.accept(visitor));
         }
     }
 
@@ -180,7 +214,7 @@ export class ClassDeclarationVisitor extends DeclarationVisitor<ApexClass> {
             const constructor = visitor.visit(memberContext);
             if (constructor) {
                 visitor.updateReferences(this.state);
-                this.collectUsages(constructor, ctx.block(), constructor.parameters);
+                this.collectUsages(constructor, [ ctx.block() ], constructor.parameters);
                 constructor.sourceRange = ApexSourceRange.fromToken(memberContext);
                 constructor.docComment = this.docComments.getDocComment(memberContext);
                 this.state.constructors.push(constructor);
@@ -197,7 +231,7 @@ export class ClassDeclarationVisitor extends DeclarationVisitor<ApexClass> {
             if (method) {
                 // Remove references to local variables and properties
                 visitor.updateReferences(this.state);
-                this.collectUsages(method, ctx.block(), method.parameters);
+                this.collectUsages(method, [ ctx.block() ], method.parameters);
                 method.sourceRange = ApexSourceRange.fromToken(memberContext);
                 method.docComment = this.docComments.getDocComment(memberContext);
                 this.addRef(method.returnType);

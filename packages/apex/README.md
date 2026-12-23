@@ -151,7 +151,7 @@ Declarations have `annotations` with their arguments, and a `docComment` with th
 
 ### Code bodies
 
-Methods, constructors, triggers and property accessors (`getter` and `setter`) have:
+Methods, constructors, triggers, property accessors (`getter` and `setter`), initial values of fields (`initializer`) and initializer blocks (`initializers` of a class) have:
 
 -   `calls`: name, `receiver` text, `receiverType`, `argumentCount` and `sourceRange` of each method call. Calls of another constructor have the name `this` or `super`.
 -   `queries`: the `objects` in the FROM clause of each inline SOQL query, including semi-joins. SOSL and dynamic queries are not included.
