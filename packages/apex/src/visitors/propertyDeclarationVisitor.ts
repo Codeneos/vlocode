@@ -1,5 +1,5 @@
-import { GetterContext, ModifierContext, PropertyDeclarationContext, SetterContext, TypeRefContext } from "../grammar";
-import { ApexSourceRange, ApexProperty, ApexPropertyModifier, ApexBlock, ApexTypeRef } from "../types";
+import { GetterContext, ModifierContext, PropertyBlockContext, PropertyDeclarationContext, SetterContext, TypeRefContext } from "../grammar";
+import { ApexSourceRange, ApexProperty, ApexBlock, ApexTypeRef } from "../types";
 import { BlockVisitor } from "./blockVisitor";
 import { DeclarationVisitor } from "./declarationVisitor";
 import { TypeRefVisitor } from "./typeRefVisitor";
@@ -16,18 +16,13 @@ export class PropertyDeclarationVisitor extends DeclarationVisitor<ApexProperty>
                 name: '',
                 isSystemType: false
             },
+            annotations: [],
             sourceRange: ApexSourceRange.empty,
         });
     }
 
     public visitModifier(ctx: ModifierContext) {
-        if (!this.visitAccessModifier(ctx) && !this.visitPropertyModifiers(ctx)) {
-            if (!this.state.modifiers) {
-                this.state.modifiers = [];
-            }
-            this.state.modifiers.push(ctx.getText() as ApexPropertyModifier);
-        }
-        return this.state;
+        return this.visitPropertyModifiers(ctx) ? this.state : super.visitModifier(ctx);
     }
 
     public visitPropertyModifiers(ctx: ModifierContext) {
@@ -48,6 +43,12 @@ export class PropertyDeclarationVisitor extends DeclarationVisitor<ApexProperty>
 
     public visitTypeRef(ctx: TypeRefContext) {
         this.state.type = new TypeRefVisitor().visit(ctx) ?? this.state.type;
+        return this.state;
+    }
+
+    public visitPropertyBlock(ctx: PropertyBlockContext) {
+        // Modifiers belong to the accessor and not to the property
+        (ctx.getter() ?? ctx.setter())?.accept(this);
         return this.state;
     }
 

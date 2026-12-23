@@ -4,6 +4,8 @@ import { ApexCompilationUnit, ApexTypeRef } from "./types";
 import { TypeRefCollector } from "./visitors/typeRefCollector";
 import { CompilationUnitVisitor } from "./visitors/compilationUnitVisitor";
 import { BufferStream } from "./streams";
+import { DocCommentReader } from "./docCommentReader";
+import { SyntaxErrorCollector } from "./syntaxErrorCollector";
 import { ApexParser, ApexLexer, CompilationUnitContext, TriggerUnitContext } from "./grammar";
 
 /**
@@ -21,8 +23,8 @@ import { ApexParser, ApexLexer, CompilationUnitContext, TriggerUnitContext } fro
  */
 export class Parser {
 
-    private lexer: ApexLexer;
-    private parser: ApexParser;
+    private readonly syntaxErrors = new SyntaxErrorCollector();
+    private tokens: CommonTokenStream;
     private cu: CompilationUnitContext | TriggerUnitContext;
 
     constructor(private input: Buffer | string) {
@@ -30,13 +32,18 @@ export class Parser {
 
     /**
      * Parse a piece of Apex code into an abstract representation of the code structure of an APEX source files. 
-     * Returns a {@link ApexCompilationUnit} object that contains all classes and interfaces defined in the source text. The 
-     * source text can be a single file or multiple files concatenated or an array of source texts.
+     * Returns a {@link ApexCompilationUnit} object that contains all classes, interfaces, enums and triggers defined in the source text. The 
+     * source text can be a single file or multiple class files concatenated. A trigger must be the only declaration in the source text.
+     *
+     * Errors in the source text do not cause an exception, these are listed in `syntaxErrors` of the result.
      * @param code Apex code to parse as a string or buffer (or an array of strings or buffers)
      * @returns An {@link ApexCompilationUnit} describing the code structure
      */
     public getCodeStructure(): ApexCompilationUnit {
-        return this.parseAsCompilationUnit().accept(new CompilationUnitVisitor())!;
+        const tree = this.parse();
+        const codeStructure = tree.accept(new CompilationUnitVisitor(new DocCommentReader(this.tokens)))!;
+        codeStructure.syntaxErrors.push(...this.syntaxErrors.errors);
+        return codeStructure;
     }
 
     /**
@@ -46,30 +53,20 @@ export class Parser {
      * @returns An array of unique `ApexTypeRef` objects
      */
     public getReferencedTypes(options?: { excludeSystemTypes?: boolean }): ApexTypeRef[] {
-        return this.parseAsCompilationUnit().accept(new TypeRefCollector(options))!;
+        return this.parse().accept(new TypeRefCollector(options))!;
     }
 
-    private parseAsCompilationUnit() {
+    private parse() {
         if (!this.cu) {
-            this.cu = this.getParser().compilationUnit();
+            const lexer = new ApexLexer(this.createInputStream());
+            lexer.addErrorListener(this.syntaxErrors);
+            this.tokens = new CommonTokenStream(lexer);
+
+            const parser = new ApexParser(this.tokens);
+            parser.addErrorListener(this.syntaxErrors);
+            this.cu = this.tokens.LA(1) === ApexLexer.TRIGGER ? parser.triggerUnit() : parser.compilationUnit();
         }
         return this.cu;
-    }
-
-    private getParser(): ApexParser {
-        if (!this.parser) {
-            const tokens = new CommonTokenStream(this.getLexer());
-            this.parser = new ApexParser(tokens);
-        }
-        this.parser.reset();
-		return this.parser;
-    }
-
-    private getLexer(): ApexLexer {
-        if (!this.lexer) {
-            this.lexer = new ApexLexer(this.createInputStream());
-        }
-        return this.lexer;
     }
 
     private createInputStream() {

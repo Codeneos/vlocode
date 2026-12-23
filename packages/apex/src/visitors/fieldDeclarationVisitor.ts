@@ -16,11 +16,16 @@ export class FieldDeclarationVisitor extends DeclarationVisitor<ApexField> {
                 isSystemType: false,
                 source: 'field'
             },
+            annotations: [],
             sourceRange: ApexSourceRange.empty,
         });
     }
 
     public visitModifier(ctx: ModifierContext) {
+        const annotation = ctx.annotation();
+        if (annotation) {
+            return this.visitAnnotation(annotation);
+        }
         this.visitAccessModifier(ctx) || this.visitFieldModifiers(ctx);
         return this.state;
     }
