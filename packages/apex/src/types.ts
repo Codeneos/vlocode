@@ -247,7 +247,11 @@ export interface ApexField extends ApexDeclaration {
     modifiers?: ApexFieldModifier[];
 }
 
+/**
+ * How a type is used. In the references of a class, `nested` is a type that is only used by its nested classes.
+ */
 export type ApexTypeRefSource = 
+    'nested' |
     'new' |
     'extends' |
     'implements' |

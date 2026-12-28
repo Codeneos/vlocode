@@ -99,7 +99,14 @@ export class ClassDeclarationVisitor extends DeclarationVisitor<ApexClass> {
         this.visitChildren(ctx);
         // Update references for all methods and properties
         this.updateReferences();
+        this.addNestedClassReferences();
         return this.state;
+    }
+
+    private addNestedClassReferences() {
+        // What a nested class extends or implements does not apply to this class
+        const nestedRefs = this.state.nested.flatMap(nestedClass => nestedClass.refs);
+        this.addRef(nestedRefs.map(ref => ({ ...ref, source: 'nested' as const })));
     }
 
     public visitClassBodyDeclaration(ctx: ClassBodyDeclarationContext) {
@@ -124,7 +131,6 @@ export class ClassDeclarationVisitor extends DeclarationVisitor<ApexClass> {
             if (nestedClass) {
                 nestedClass.sourceRange = ApexSourceRange.fromToken(classDeclaration);
                 nestedClass.docComment = this.docComments.getDocComment(declaration);
-                this.addRef(nestedClass.refs);
                 this.state.nested.push(nestedClass);
             }
             return this.state;

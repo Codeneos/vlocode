@@ -100,6 +100,22 @@ describe('ApexParser', () => {
         });
     });
 
+    describe('refs', () => {
+        it('should not report what a nested class extends or implements as such for the outer class', () => {
+            const { classes: [ outer, inner ] } = parse(`
+                class Outer implements Runnable {
+                    class Inner extends Base implements Shape, Runnable { Used field; }
+                    void run(Used parameter) { }
+                }
+            `);
+            const refsOf = (classInfo: typeof outer) => Object.fromEntries(classInfo.refs.map(ref => [ ref.name, ref.source ]));
+            expect(outer.implements.map(({ name }) => name)).toEqual([ 'Runnable' ]);
+            expect(outer.extends).toBeUndefined();
+            expect(refsOf(outer)).toEqual({ Runnable: 'implements', Used: 'parameter', Base: 'nested', Shape: 'nested' });
+            expect(refsOf(inner)).toEqual({ Base: 'extends', Shape: 'implements', Runnable: 'implements', Used: 'field' });
+        });
+    });
+
     describe('constructors', () => {
         it('should parse parameters and body', () => {
             const { classes: [ myClass ] } = parse(`
