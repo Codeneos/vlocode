@@ -833,9 +833,9 @@ export class SalesforcePackageBuilder {
         }
 
         // Strict directory name check
-        const pathParts = file.split(/\\|\//g).slice(0, -1);
-        const folder = pathParts.pop();
-        const parentFolder = pathParts.pop();
+        const folders = file.split(/\\|\//g).slice(0, -1);
+        const folder = folders.at(-1);
+        const parentFolder = folders.at(-2);
 
         for (const type of MetadataRegistry.getMetadataTypes()) {
             if (type.strictDirectoryName) {
@@ -853,7 +853,11 @@ export class SalesforcePackageBuilder {
         // Suffix check
         const fileSuffix = this.getFileSuffix(file)?.toLocaleLowerCase();
         if (fileSuffix) {
-            return MetadataRegistry.getMetadataTypeBySuffix(fileSuffix)?.name;
+            const type = MetadataRegistry.getMetadataTypeBySuffix(fileSuffix);
+            // Types with a strict directory can have a generic suffix such as `json`, which files elsewhere also have
+            if (type && (!type.strictDirectoryName || folders.includes(type.directoryName))) {
+                return type.name;
+            }
         }
     }
 
