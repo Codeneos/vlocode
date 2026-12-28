@@ -15,8 +15,8 @@ export class FormalParameterVisitor extends ApexSyntaxTreeVisitor<ApexMethodPara
     }
 
     public visitFormalParameter(ctx: FormalParameterContext): ApexMethodParameter {
-        ctx.id().accept(this);
-        ctx.typeRef().accept(new TypeRefVisitor(this.state.type));
+        ctx.id()?.accept(this);
+        ctx.typeRef()?.accept(new TypeRefVisitor(this.state.type));
         return this.state;
     }
 

@@ -853,7 +853,7 @@ export class SalesforcePackageBuilder {
         // Suffix check
         const fileSuffix = this.getFileSuffix(file)?.toLocaleLowerCase();
         if (fileSuffix) {
-            return MetadataRegistry.getMetadataTypeBySuffix(fileSuffix)?.name;
+            return MetadataRegistry.getMetadataTypeByFile(file, fileSuffix)?.name;
         }
     }
 

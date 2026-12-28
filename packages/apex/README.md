@@ -15,6 +15,9 @@ The library exposes the APEX Lexer and APEX parser generated from the `.g4` gram
 -   Full APEX and SOQL grammar support
 -   Extract code structure from APEX source code
 -   Identify classes, fields, methods, properties and access modifiers
+-   Extract interfaces, enums, constructors and triggers
+-   Find method calls with their receiver type, SOQL queries and DML operations in code bodies
+-   Read annotations with their arguments, ApexDoc comments and syntax errors
 -   Identify which classes are tested by which test classes
 
 ## Example: Identifying test classes for a given class
@@ -83,6 +86,78 @@ Class Person
   2) getAge (public)
   3) getBirthDate (public)
 ```
+
+## Example: Building a code index
+
+`getCodeStructure()` returns everything that is declared in a source file, and for each code body what is used in it.
+
+```ts
+import { Parser } from '@vlocode/apex';
+
+const struct = new Parser(`
+/** Submits orders */
+public class OrderService {
+    private OrderGateway gateway;
+
+    @AuraEnabled(cacheable=false)
+    public static void submit(Id orderId) {
+        Order record = [SELECT Id FROM Order WHERE Id = :orderId];
+        new OrderService().send(record);
+        update record;
+    }
+
+    private void send(Order record) {
+        gateway.post(record);
+    }
+}`).getCodeStructure();
+
+for (const classInfo of struct.classes) {
+    for (const method of [...classInfo.constructors, ...classInfo.methods]) {
+        for (const call of method.calls) {
+            console.log(`${method.name} calls ${call.receiverType?.name}.${call.name} on line ${call.sourceRange.start.line}`);
+        }
+        for (const query of method.queries) {
+            console.log(`${method.name} queries ${query.objects.join(', ')}`);
+        }
+        for (const dml of method.dmlOperations) {
+            console.log(`${method.name} does ${dml.operation} of ${dml.objectType?.name}`);
+        }
+    }
+}
+```
+
+Outputs the following:
+
+```shell
+submit calls OrderService.send on line 9
+submit queries Order
+submit does update of Order
+send calls OrderGateway.post on line 14
+```
+
+### Declarations
+
+| Field of the result | Contains                                                                                  |
+| ------------------- | ----------------------------------------------------------------------------------------- |
+| `classes`           | Classes with their `methods`, `constructors`, `properties`, `fields` and nested types     |
+| `interfaces`        | Interfaces with their `methods` and the interfaces they extend                            |
+| `enums`             | Enums with their `values`                                                                 |
+| `triggers`          | Triggers with their `object`, `events` and the same body information as a method          |
+| `syntaxErrors`      | Message, line and column of each syntax error; the result can be incomplete if there are any |
+
+Nested types are part of the class in which they are declared (`nested`, `nestedInterfaces` and `nestedEnums`) and are also in the lists above with the name `Outer.Inner`.
+
+Declarations have `annotations` with their arguments, and a `docComment` with the text of the ApexDoc comment directly before the declaration. Triggers only have a `docComment`.
+
+### Code bodies
+
+Methods, constructors, triggers, property accessors (`getter` and `setter`), initial values of fields (`initializer`) and initializer blocks (`initializers` of a class) have:
+
+-   `calls`: name, `receiver` text, `receiverType`, `argumentCount` and `sourceRange` of each method call. Calls of another constructor have the name `this` or `super`.
+-   `queries`: the `objects` in the FROM clause of each inline SOQL query, including semi-joins. SOSL and dynamic queries are not included.
+-   `dmlOperations`: the `operation` and `objectType` of DML statements and of `Database` methods such as `Database.insert(records)`.
+
+`receiverType` and `objectType` are based only on the parsed source file and are `undefined` when the type is not certain. For example, the type is `undefined` for the result of another method call. It is also `undefined` for `Helper.run()` in a class that extends another class, unless `Helper` is declared in the same source: `Helper` can also be a field that is inherited from the other class. The same applies to `run()` when the class does not declare that method. Use the `receiver` text to resolve these cases with knowledge of the other classes.
 
 ## Credits
 

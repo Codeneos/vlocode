@@ -234,6 +234,27 @@ export namespace MetadataRegistry {
     }
 
     /**
+     * Get the Metadata type for a file based on its suffix and location. Types with a strict directory are only returned
+     * for files inside that directory, as these can have a generic suffix such as `json` that other files also have.
+     * @param file Path of the file
+     * @param suffix File suffix without .
+     * @returns The type or `undefined` when the file is not recognized as metadata
+     */
+    export function getMetadataTypeByFile(file: string, suffix: string) : MetadataType | undefined {
+        const folders = file.split(/[\\/]/).slice(0, -1);
+        const strictType = store.registry.find(type =>
+            type.strictDirectoryName &&
+            type.suffix?.toLowerCase() === suffix.toLowerCase() &&
+            folders.includes(type.directoryName)
+        );
+        if (strictType) {
+            return strictType;
+        }
+        const type = getMetadataTypeBySuffix(suffix);
+        return type?.strictDirectoryName ? undefined : type;
+    }
+
+    /**
      * Gets the decomposition details for a child XML name within a metadata type.
      */
     export function getDecomposition(metadataType: MetadataType, childXmlName: string) {

@@ -1,10 +1,9 @@
-import { ApexMethod, ApexMethodModifier, ApexSourceRange, ApexTypeRef } from "../types";
-import { FormalParameterVisitor } from "./formalParameterVisitor";
+import { ApexMethod, ApexSourceRange, ApexTypeRef } from "../types";
 import { TypeRefVisitor } from "./typeRefVisitor";
-import { AnnotationContext, BlockContext, FormalParametersContext, MethodDeclarationContext, ModifierContext } from "../grammar";
-import { BlockVisitor } from "./blockVisitor";
+import { AnnotationContext, InterfaceMethodDeclarationContext, MethodDeclarationContext, ModifierContext } from "../grammar";
+import { CallableDeclarationVisitor } from "./callableDeclarationVisitor";
 
-export class MethodDeclarationVisitor extends BlockVisitor<ApexMethod> {
+export class MethodDeclarationVisitor extends CallableDeclarationVisitor<ApexMethod> {
     constructor(state?: ApexMethod) {
         super(state ?? {
             name: '',
@@ -15,18 +14,19 @@ export class MethodDeclarationVisitor extends BlockVisitor<ApexMethod> {
             modifiers: [],
             parameters: [],
             decorators: [],
+            annotations: [],
             localVariables: [],
             refs: [],
+            calls: [],
+            queries: [],
+            dmlOperations: [],
             sourceRange: ApexSourceRange.empty,
         });
     }
 
-    public visitBlock(ctx: BlockContext) {
-        return new BlockVisitor(this.state).visitChildren(ctx);
-    }
-
-    public visitAnnotation(ctx: AnnotationContext | null): ApexMethod {
-        if (ctx?.qualifiedName().getText().toLowerCase() === 'istest') {
+    public visitAnnotation(ctx: AnnotationContext) {
+        super.visitAnnotation(ctx);
+        if (ctx.qualifiedName()?.getText().toLowerCase() === 'istest') {
             this.state.isTest = true;
         }
         return this.state;
@@ -42,30 +42,28 @@ export class MethodDeclarationVisitor extends BlockVisitor<ApexMethod> {
         if (ctx.VIRTUAL()) {
             this.state.isVirtual = true;
         }
-        if (!this.visitAccessModifier(ctx)) {
-            this.state.modifiers.push(ctx.getText() as ApexMethodModifier);
-        }
-        this.visitAnnotation(ctx.annotation());
-        return this.state;
+        return super.visitModifier(ctx);
     }
 
     public visitMethodDeclaration(ctx: MethodDeclarationContext) {
-        this.state.name = ctx.id().getText();
-        ctx.formalParameters().accept(this);
+        this.visitSignature(ctx);
         ctx.block()?.accept(this);
+        return this.state;
+    }
+
+    public visitInterfaceMethodDeclaration(ctx: InterfaceMethodDeclarationContext) {
+        ctx.modifier().forEach(modifier => modifier.accept(this));
+        this.visitSignature(ctx);
+        return this.state;
+    }
+
+    private visitSignature(ctx: MethodDeclarationContext | InterfaceMethodDeclarationContext) {
+        this.state.name = ctx.id()?.getText() ?? '';
+        ctx.formalParameters()?.accept(this);
         if (ctx.VOID()) {
             this.state.returnType = ApexTypeRef.fromString('void');
         } else {
             ctx.typeRef()?.accept(new TypeRefVisitor(this.state.returnType));
         }
-        return this.state;
-    }
-
-    public visitFormalParameters(ctx: FormalParametersContext) {
-        ctx.formalParameterList()?.formalParameter().forEach(parameter => {
-            this.state.parameters.push(parameter.accept(new FormalParameterVisitor())!);
-        });
-        this.addRef(this.state.parameters.map(p => p.type), 'parameter');
-        return this.state;
     }
 }

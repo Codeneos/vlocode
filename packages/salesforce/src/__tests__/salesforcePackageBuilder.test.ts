@@ -79,6 +79,10 @@ describe('SalesforcePackageBuilder', () => {
         'src/reports/USFReports/All_Quote_Lines_w_USF_Confirmation_99s1.report-meta.xml': buildXml('Report', { name: 'All Quote Lines w USF Confirmation' }),
         'src/reports/CSE_Reports/Africa.reportFolder-meta.xml': buildXml('ReportFolder', { name: 'Africa', accessType: 'Public', publicFolderAccess: 'ReadWrite' }),
         'src/reports/CSE_Reports/Africa/Sales_by_Country.report-meta.xml': buildXml('Report', { name: 'Sales by Country' }),
+        // Metadata with a generic suffix that is only recognized by its directory
+        'data360/calculatedInsights/Total.json': '{}',
+        'data360/dataModelObjects/Customer.json': '{}',
+        'data360/config.json': '{}',
         // DigitalExperienceBundle
         'src/digitalExperiences/site/OrderSign1/OrderSign1.digitalExperience-meta.xml': buildXml('DigitalExperienceBundle', { label: 'OrderSign1', type: 'LWR' }),
         'src/digitalExperiences/site/OrderSign1/sfdc_cms__view/newsDetail/_meta.json': JSON.stringify({ type: 'sfdc_cms__view', title: 'News Detail' }),
@@ -549,6 +553,18 @@ describe('SalesforcePackageBuilder', () => {
                     'destructiveChangesPre.xml'
                 ]));
                 expect(manifest.types.length).toEqual(0);
+            });
+        });
+        describe('#strictDirectories', () => {
+            it('should only recognize files with a generic suffix in the directory of their type', async () => {
+                const packageBuilder = new SalesforcePackageBuilder(SalesforcePackageType.deploy, apiVersion);
+                await packageBuilder.addFiles([ 'data360' ]);
+
+                const manifest = packageBuilder.getManifest();
+
+                expect(manifest.list('CalculatedInsight').length).toEqual(1);
+                expect(manifest.list('DataModelObject').length).toEqual(1);
+                expect(manifest.list().length).toEqual(2);
             });
         });
         describe('#mixed', () => {

@@ -49,12 +49,16 @@ export class BlockVisitor<T extends ApexBlock> extends DeclarationVisitor<T> {
     // }
 
     public visitCatchClause(ctx: CatchClauseContext) {
-        this.addLocalVariable(
-            ctx.id().getText(),
-            ApexTypeRef.fromString(ctx.qualifiedName().getText()),
-            ApexSourceRange.fromToken(ctx.id())
-        );
-        this.visitBlock(ctx.block());
+        const id = ctx.id();
+        const exceptionType = ctx.qualifiedName();
+        if (id && exceptionType) {
+            this.addLocalVariable(
+                id.getText(),
+                ApexTypeRef.fromString(exceptionType.getText()),
+                ApexSourceRange.fromToken(id)
+            );
+        }
+        ctx.block()?.accept(this);
         return this.state;
     }
 
@@ -106,7 +110,7 @@ export class BlockVisitor<T extends ApexBlock> extends DeclarationVisitor<T> {
         return blockHierarchy.flatMap(block => block.localVariables ?? []).map(v => v.name);
     }
 
-    public updateReferences(context: ApexClass) {
+    public updateReferences(context: Pick<ApexClass, 'fields' | 'properties'>) {
         const classVariables = context.fields.flatMap(f => f.name).concat(context.properties.map(p => p.name));
         for (const blockHierarchy of this.resolveBlockHierarchy()) {
             const blockLeaf = blockHierarchy[blockHierarchy.length - 1];

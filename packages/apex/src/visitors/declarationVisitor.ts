@@ -1,11 +1,13 @@
 import { stringEquals } from "@vlocode/util";
-import { ModifierContext } from "../grammar";
-import { ApexAccessModifier, ApexTypeRef, ApexTypeRefSource } from "../types";
+import { AnnotationContext, ModifierContext } from "../grammar";
+import { ApexAccessModifier, ApexAnnotation, ApexTypeRef, ApexTypeRefSource } from "../types";
+import { AnnotationVisitor } from "./annotationVisitor";
 import { ApexSyntaxTreeVisitor } from "./syntaxTreeVisitor";
 
 export abstract class DeclarationVisitor<T extends { 
     access?: ApexAccessModifier, 
     modifiers?: string[], 
+    annotations?: ApexAnnotation[],
     refs?: ApexTypeRef[] 
 }> extends ApexSyntaxTreeVisitor<T> {
     constructor(state: T) {
@@ -13,8 +15,20 @@ export abstract class DeclarationVisitor<T extends {
     }
 
     public visitModifier(ctx: ModifierContext) {
-        this.addModifier(ctx.getText().toLowerCase());
-        this.visitAccessModifier(ctx);
+        const annotation = ctx.annotation();
+        if (annotation) {
+            this.visitAnnotation(annotation);
+        } else if (!this.visitAccessModifier(ctx)) {
+            this.addModifier(ctx.getText().toLowerCase());
+        }
+        return this.state;
+    }
+
+    public visitAnnotation(ctx: AnnotationContext) {
+        if (!this.state.annotations) {
+            this.state.annotations = [];
+        }
+        this.state.annotations.push(new AnnotationVisitor().visitAnnotation(ctx));
         return this.state;
     }
 
