@@ -201,6 +201,16 @@ describe('ApexParser', () => {
             const { calls } = parseMethod('helper.a(); own.b(); super.c(); this.d(); this.helper.e();', { extends: 'ns.Base', members: 'Own own;' });
             expect(receiverTypes(calls)).toEqual({ a: undefined, b: 'Own', c: 'ns.Base', d: 'MyClass', e: undefined });
         });
+        it('should not attribute calls of methods that can be inherited to the class', () => {
+            const body = 'own(); unknown(); this.unknownToo();';
+            const members = 'void own() { }';
+            expect(receiverTypes(parseMethod(body, { members, extends: 'Base' }).calls)).toEqual({
+                own: 'MyClass', unknown: undefined, unknownToo: 'MyClass'
+            });
+            expect(receiverTypes(parseMethod(body, { members }).calls)).toEqual({
+                own: 'MyClass', unknown: 'MyClass', unknownToo: 'MyClass'
+            });
+        });
         it('should resolve calls in nested classes', () => {
             const { classes } = parse(`
                 class Outer {

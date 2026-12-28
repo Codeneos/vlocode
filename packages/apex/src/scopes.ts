@@ -107,13 +107,13 @@ export class ClassScope {
     /**
      * Get the class on which a method is called when the call has no receiver.
      * @param name Name of the method
-     * @returns This class, the outer class or `undefined` when it is not certain which of these is called
+     * @returns This class, the outer class or `undefined` when it is not certain which of these is called or when the method can be inherited
      */
     public getMethodOwner(name: string): ApexTypeRef | undefined {
-        if (!this.outer) {
-            return this.type;
-        }
         const isOwnMethod = this.methodNames.has(name.toLowerCase());
+        if (!this.outer) {
+            return isOwnMethod || !this.superType ? this.type : undefined;
+        }
         const isOuterMethod = this.outer.methodNames.has(name.toLowerCase());
         if (isOwnMethod !== isOuterMethod) {
             if (isOwnMethod) {

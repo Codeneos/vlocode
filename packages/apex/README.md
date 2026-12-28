@@ -157,7 +157,7 @@ Methods, constructors, triggers, property accessors (`getter` and `setter`), ini
 -   `queries`: the `objects` in the FROM clause of each inline SOQL query, including semi-joins. SOSL and dynamic queries are not included.
 -   `dmlOperations`: the `operation` and `objectType` of DML statements and of `Database` methods such as `Database.insert(records)`.
 
-`receiverType` and `objectType` are based only on the parsed source file and are `undefined` when the type is not certain. For example, the type is `undefined` for the result of another method call. It is also `undefined` for `Helper.run()` in a class that extends another class, unless `Helper` is declared in the same source: `Helper` can also be a field that is inherited from the other class. Use the `receiver` text to resolve these cases with knowledge of the other classes.
+`receiverType` and `objectType` are based only on the parsed source file and are `undefined` when the type is not certain. For example, the type is `undefined` for the result of another method call. It is also `undefined` for `Helper.run()` in a class that extends another class, unless `Helper` is declared in the same source: `Helper` can also be a field that is inherited from the other class. The same applies to `run()` when the class does not declare that method. Use the `receiver` text to resolve these cases with knowledge of the other classes.
 
 ## Credits
 

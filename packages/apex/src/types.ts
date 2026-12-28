@@ -178,7 +178,8 @@ export interface ApexMethodCall extends SourceFragment {
      * Declared type of the receiver. For unqualified calls this is the class on which the method is called.
      *
      * `undefined` when the type is not certain. This includes names that are not declared in the source of a class that
-     * extends another class: these can be a class name or an inherited field.
+     * extends another class: these can be a class name or an inherited field. Unqualified calls of methods that are not
+     * declared in such a class can be calls of an inherited method.
      */
     receiverType?: ApexTypeRef;
     argumentCount: number;
