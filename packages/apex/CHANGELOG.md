@@ -4,6 +4,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [2.5.1](https://github.com/Codeneos/vlocode/compare/v2.5.0...v2.5.1) (2026-12-28)
+
+### Features
+
+* **apex:** extend code structure with triggers, interfaces, enums and code usages ([#480](https://github.com/Codeneos/vlocode/issues/480)) ([debcd16](https://github.com/Codeneos/vlocode/commit/debcd16cf147a89aa5900b1b499e7f07c117f15a))
+
 # [2.5.0](https://github.com/Codeneos/vlocode/compare/v2.4.6...v2.5.0) (2026-11-26)
 
 **Note:** Version bump only for package @vlocode/apex
