@@ -320,7 +320,8 @@ export namespace ApexTypeRef {
      * @returns The type of the elements or `undefined` when the specified type is not a `List` or `Set`
      */
     export function getElementType(type: ApexTypeRef): ApexTypeRef | undefined {
-        const isCollection = !type.namespace && [ 'list', 'set' ].includes(type.name.toLowerCase());
+        const isBuiltIn = !type.namespace || type.namespace.toLowerCase() === 'system';
+        const isCollection = isBuiltIn && [ 'list', 'set' ].includes(type.name.toLowerCase());
         return isCollection ? type.genericArguments?.[0] : undefined;
     }
 

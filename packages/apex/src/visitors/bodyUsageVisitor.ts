@@ -97,26 +97,27 @@ export class BodyUsageVisitor extends ApexSyntaxTreeVisitor<Required<Pick<ApexBl
         if (!name) {
             return;
         }
-        const receiverText = getSourceText(receiver);
         const callArguments = ctx.expressionList()?.expression() ?? [];
 
         this.state.calls.push({
             name,
-            receiver: receiverText,
+            receiver: getSourceText(receiver),
             receiverType: this.getType(receiver),
             argumentCount: callArguments.length,
             sourceRange: ApexSourceRange.fromToken(ctx)
         });
 
         const dmlMethod = BodyUsageVisitor.databaseDmlMethod.exec(name);
-        if (dmlMethod && this.isDatabaseClass(receiverText)) {
+        if (dmlMethod && this.isDatabaseClass(receiver)) {
             this.addDmlOperation(dmlMethod[1].toLowerCase() as ApexDmlOperationType, ctx, callArguments[0]);
         }
     }
 
-    private isDatabaseClass(receiver: string) {
-        const variable = this.scope.findVariable(receiver.split('.')[0]);
-        return /^(system\.)?database$/i.test(receiver) && (!variable || variable === 'uncertain');
+    private isDatabaseClass(receiver: ExpressionContext) {
+        // Unlike the source text this has no white space and comments
+        const name = receiver.getText();
+        const variable = this.scope.findVariable(name.split('.')[0]);
+        return /^(system\.)?database$/i.test(name) && (!variable || variable === 'uncertain');
     }
 
     public visitMethodCall(ctx: MethodCallContext) {

@@ -324,6 +324,25 @@ describe('ApexParser', () => {
                 [ 'undelete', 'Account' ], [ 'merge', 'Account' ], [ 'insert', 'Account' ], [ 'delete', 'Account' ]
             ]);
         });
+        it('should recognize Database calls with white space and comments in the receiver', () => {
+            const { calls, dmlOperations } = parseMethod(
+                'System . Database.insert(accs); System /* comment */ . Database.update(accs);',
+                { parameters: 'List<Account> accs' }
+            );
+            expect(dmlOperations.map(dml => [ dml.operation, dml.objectType?.name ])).toEqual([ [ 'insert', 'Account' ], [ 'update', 'Account' ] ]);
+            expect(calls.map(call => call.receiver)).toEqual([ 'System . Database', 'System /* comment */ . Database' ]);
+        });
+        it('should only treat List and Set of the System namespace as collections', () => {
+            const { calls, dmlOperations } = parseMethod(
+                'update records; update created; update others; records[0].addError(message); others[0].addError(message);',
+                {
+                    parameters: 'System.List<Account> records, Other.List<Account> others, String message',
+                    members: 'system.list<Contact> created = new System.List<Contact>();'
+                }
+            );
+            expect(dmlOperations.map(dml => dml.objectType?.name)).toEqual([ 'Account', 'Contact', undefined ]);
+            expect(calls.map(call => call.receiverType?.name)).toEqual([ 'Account', undefined ]);
+        });
         it('should leave the object type undefined when it is not known', () => {
             const { dmlOperations } = parseMethod(
                 'insert records; update one; delete load(); update byId.values(); Database.delete(ids); wrapper.insert(one);',
