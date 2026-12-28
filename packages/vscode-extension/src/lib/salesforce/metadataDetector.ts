@@ -13,8 +13,7 @@ export class MetadataDetector {
         if (file.name.endsWith('-meta.xml')) {
             return true;
         }
-        const metadataInfo = MetadataRegistry.getMetadataTypeBySuffix(fileSuffix(file.name));
-        if (metadataInfo) {
+        if (this.hasMetadataSuffix(file)) {
             return true;
         }
         return file.siblings.some(f => {
@@ -23,6 +22,15 @@ export class MetadataDetector {
             }
             return false;
         });
+    }
+
+    private hasMetadataSuffix(file: FileFilterInfo) {
+        const suffix = fileSuffix(file.name);
+        if (suffix.toLowerCase() === 'xml') {
+            // Includes manifests such as package.xml, which are not in the directory of a metadata type
+            return MetadataRegistry.isMetadataSuffix(suffix);
+        }
+        return !!MetadataRegistry.getMetadataTypeByFile(file.fullName, suffix);
     }
 
     public static filter(): FileFilterFunction {
